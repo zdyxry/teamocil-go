@@ -1,0 +1,32 @@
+sessions:
+  - name: dev
+    pane_base_index: 0
+    windows:
+      - name: editor
+        layout: even-horizontal
+        panes:
+          - name: main
+            root: ~/project
+            commands:
+              - vim
+          - name: shell
+            root: ~/project
+            commands:
+              - zsh
+      - name: logs
+        layout: even-vertical
+        panes:
+          - name: tail
+            root: ~/project
+            commands:
+              - tail -f logs/app.log
+  - name: test
+    pane_base_index: 1
+    windows:
+      - name: testwin
+        layout: tiled
+        panes:
+          - name: testpane
+            root: ~/test
+            commands:
+              - echo test

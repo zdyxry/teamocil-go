@@ -1,0 +1,21 @@
+session:
+  name: dev
+  windows:
+    - name: editor
+      layout: even-horizontal
+      panes:
+        - name: main
+          root: ~/project
+          commands:
+            - vim
+        - name: shell
+          root: ~/project
+          commands:
+            - zsh
+    - name: logs
+      layout: even-vertical
+      panes:
+        - name: tail
+          root: ~/project
+          commands:
+            - tail -f logs/app.log
