@@ -38,6 +38,9 @@ func (p *Pane) AsTmux(baseIndex int) []string {
 	if p.Layout != "" {
 		cmds = append(cmds, fmt.Sprintf("tmux select-layout -t %s %s", p.Name, p.Layout))
 	}
+	if p.Focus {
+		cmds = append(cmds, fmt.Sprintf("tmux select-pane -t %s", p.InternalIndex(baseIndex)))
+	}
 	return cmds
 }
 
