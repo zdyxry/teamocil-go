@@ -8,12 +8,23 @@ import (
 	"teamocil-go/internal/layout"
 )
 
+func joinCommands(cmds []string) string {
+	result := ""
+	for i, s := range cmds {
+		if i > 0 {
+			result += "; "
+		}
+		result += s
+	}
+	return result
+}
+
 const version = "3.1.0-go"
 
 func main() {
 	var layoutFile string
 	var showList, showHelp, showVersion bool
-	var dryRun, debug bool
+	var debug bool
 
 	// First, scan os.Args for flags and layout file
 	args := os.Args[1:]
@@ -28,8 +39,6 @@ func main() {
 			}
 		case "--list":
 			showList = true
-		case "--dry-run":
-			dryRun = true
 		case "--debug":
 			debug = true
 		case "--help", "-h":
@@ -100,40 +109,46 @@ func main() {
 			fmt.Printf("[ERROR] session '%s' does not contain any windows, cannot apply layout.\n", session.Name)
 			continue
 		}
-		fmt.Printf("Creating session: %s\n", session.Name)
-		baseIndex := session.PaneBaseIndex
+		// tmux rename-session
+		renameSessionCmd := fmt.Sprintf("tmux rename-session '%s'", session.Name)
+		_ = command.RunTmuxCmd(renameSessionCmd, debug)
+
 		for _, win := range session.Windows {
 			if len(win.Panes) == 0 {
 				fmt.Printf("[ERROR] window '%s' does not contain any panes, skipping.\n", win.Name)
 				continue
 			}
-			fmt.Printf("Creating window: %s\n", win.Name)
-			cmds := []string{
-				fmt.Sprintf("tmux rename-window -t %s %s", win.Name, win.Name),
-				fmt.Sprintf("tmux set-window-option -t %s synchronize-panes on", win.Name),
+			// tmux new-window
+			root := ""
+			if len(win.Panes) > 0 {
+				root = win.Panes[0].Root
 			}
-			for _, cmd := range cmds {
-				if dryRun {
-					fmt.Println(cmd)
-				} else {
-					fmt.Println(cmd)
-					_ = command.RunTmuxCmd(cmd)
-				}
-			}
+			newWindowCmd := fmt.Sprintf("tmux new-window -n '%s' -c '%s'", win.Name, root)
+			_ = command.RunTmuxCmd(newWindowCmd, debug)
+			// Ensure first pane is selected before sending keys
+			selectFirstPaneCmd := fmt.Sprintf("tmux select-pane -t '%s.0'", win.Name)
+			_ = command.RunTmuxCmd(selectFirstPaneCmd, debug)
+
 			for i, pane := range win.Panes {
 				pane.Index = i
-				paneCmds := pane.AsTmux(baseIndex)
-				if len(paneCmds) == 0 {
-					fmt.Printf("[ERROR] pane '%s' did not generate any tmux commands, skipping.\n", pane.Name)
-					continue
+				pane.Name = win.Name
+				paneCmds := []string{}
+				if i > 0 {
+					paneCmds = append(paneCmds, fmt.Sprintf("tmux split-window -t '%s' -c '%s'", win.Name, pane.Root))
+				}
+				if len(pane.Commands) > 0 {
+					paneCmds = append(paneCmds, fmt.Sprintf("tmux send-keys -t '%s.%d' '%s'", win.Name, i, joinCommands(pane.Commands)))
+				}
+				paneCmds = append(paneCmds, fmt.Sprintf("tmux send-keys -t '%s.%d' 'Enter'", win.Name, i))
+				// Always output select-layout after each pane if window has layout
+				if win.Layout != "" {
+					paneCmds = append(paneCmds, fmt.Sprintf("tmux select-layout -t '%s' '%s'", win.Name, win.Layout))
+				}
+				if pane.Focus {
+					paneCmds = append(paneCmds, fmt.Sprintf("tmux select-pane -t %s.%d", win.Name, i))
 				}
 				for _, cmd := range paneCmds {
-					if dryRun {
-						fmt.Println(cmd)
-					} else {
-						fmt.Println(cmd)
-						_ = command.RunTmuxCmd(cmd)
-					}
+					_ = command.RunTmuxCmd(cmd, debug)
 				}
 			}
 		}
@@ -149,8 +164,7 @@ func printHelp() {
 Options:
 	-l, --layout <file>   Specify layout file (YAML)
 	--list                List all available layout files
-	--dry-run             Print tmux commands only, do not execute
-	--debug               Debug mode
+	--debug               Print tmux commands only, do not execute
 	-h, --help            Show help information
 	-v, --version         Show version information
 `)

@@ -1,7 +1,9 @@
 package layout
 
 import (
+	"fmt"
 	"os"
+	"strings"
 	"teamocil-go/internal/tmux"
 
 	"gopkg.in/yaml.v3"
@@ -34,6 +36,7 @@ func ParseConfig(path string) (*Config, error) {
 				winArr, ok := windows.([]interface{})
 				if ok {
 					var winList []tmux.Window
+					homeDir, _ := os.UserHomeDir()
 					for _, winRaw := range winArr {
 						winMap, ok := winRaw.(map[string]interface{})
 						if !ok {
@@ -49,6 +52,11 @@ func ParseConfig(path string) (*Config, error) {
 						var winRoot string
 						if root, ok := winMap["root"].(string); ok {
 							winRoot = root
+							if winRoot == "~" {
+								winRoot = homeDir
+							} else if strings.HasPrefix(winRoot, "~/") {
+								winRoot = strings.Replace(winRoot, "~", homeDir, 1)
+							}
 						}
 						panesRaw, ok := winMap["panes"]
 						if ok {
@@ -74,8 +82,9 @@ func ParseConfig(path string) (*Config, error) {
 						}
 						winList = append(winList, win)
 					}
+					sessionName := fmt.Sprintf("teamocil-session-%d", os.Getpid())
 					defaultSession := tmux.Session{
-						Name:    "default",
+						Name:    sessionName,
 						Windows: winList,
 					}
 					cfg.Sessions = append(cfg.Sessions, defaultSession)

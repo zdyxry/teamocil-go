@@ -10,8 +10,7 @@ import (
 
 func main() {
 	config := flag.String("config", "", "YAML config file path")
-	dryRun := flag.Bool("dry-run", false, "Print commands only, do not execute")
-	debug := flag.Bool("debug", false, "Debug mode")
+	debug := flag.Bool("debug", false, "Debug mode (print commands only, do not execute)")
 	flag.Parse()
 
 	if *config == "" {
@@ -31,17 +30,15 @@ func main() {
 		for _, win := range session.Windows {
 			fmt.Printf("Creating window: %s\n", win.Name)
 			// Support window rename command
-			fmt.Printf("tmux rename-window -t %s %s\n", win.Name, win.Name)
-			// Support window option setting (example)
-			fmt.Printf("tmux set-window-option -t %s synchronize-panes on\n", win.Name)
+			renameCmd := fmt.Sprintf("tmux rename-window -t %s %s", win.Name, win.Name)
+			setOptionCmd := fmt.Sprintf("tmux set-window-option -t %s synchronize-panes on", win.Name)
+			_ = command.RunTmuxCmd(renameCmd, *debug)
+			_ = command.RunTmuxCmd(setOptionCmd, *debug)
 			for i, pane := range win.Panes {
 				pane.Index = i
 				cmds := pane.AsTmux(baseIndex)
 				for _, cmd := range cmds {
-					fmt.Println(cmd)
-					if !*dryRun {
-						_ = command.RunTmuxCmd(cmd)
-					}
+					_ = command.RunTmuxCmd(cmd, *debug)
 				}
 			}
 		}
